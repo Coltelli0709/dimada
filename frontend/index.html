@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>TL仿真工坊 · 类 Vivado 中文仿真固件工作台</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/appearance.css">
+</head>
+<body>
+  <div class="scroll-progress" aria-hidden="true"></div>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="hero-glow" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8">
+          <rect x="8" y="8" width="16" height="16" rx="3"></rect>
+          <rect x="12" y="12" width="8" height="8" rx="1.5" fill="currentColor" stroke="none" opacity=".55"></rect>
+          <path d="M12 4v4M16 4v4M20 4v4M12 24v4M16 24v4M20 24v4M4 12h4M4 16h4M4 20h4M24 12h4M24 16h4M24 20h4"></path>
+        </svg>
+      </span>
+      <span class="brand-name">TL仿真工坊</span>
+      <span class="brand-sub">TLSim Workbench</span>
+    </div>
+    <nav class="topnav" aria-label="页面导航">
+      <a href="#flow">工作流</a>
+      <a href="#workspace">解码面板</a>
+      <a href="#generate">生成镜像</a>
+      <a href="#spec">格式规范</a>
+    </nav>
+    <div class="conn" id="conn">
+      <span class="conn-dot" id="conn-dot"></span>
+      <span class="conn-text" id="conn-text">正在连接后端…</span>
+    </div>
+    <button type="button" class="btn-mini" id="appearance-open" aria-haspopup="dialog">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/>
+      </svg>外观设置
+    </button>
+  </header>
+
+  <dialog id="appearance" aria-labelledby="appearance-title">
+    <form id="appearance-form">
+      <div class="appearance-head">
+        <h2 id="appearance-title">外观设置</h2>
+        <button type="button" id="appearance-close" aria-label="取消并关闭">×</button>
+      </div>
+      <div class="appearance-body">
+        <h3>配色</h3>
+        <div class="swatches" id="appearance-colors"></div>
+        <h3>字体与字号</h3>
+        <div id="appearance-fonts"></div>
+        <p id="appearance-message" role="status">调整时可实时预览，保存后下次打开仍会生效。</p>
+      </div>
+      <div class="appearance-actions">
+        <button class="btn-mini" id="appearance-reset" type="button">恢复默认</button>
+        <button class="btn-ghost" type="button" id="appearance-cancel">取消</button>
+        <button class="btn-primary" type="submit">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <main>
+    <!-- ============================= HERO ============================= -->
+    <section class="hero" id="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow">类 Vivado 中文仿真固件工作台 · 本地离线 · 镜像 CRC32</div>
+          <h1 class="hero-title" id="hero-title">
+            <span class="line"><span class="w">把</span> <span class="hl">.tlscan</span> <span class="w">配置空间快照</span></span>
+            <span class="line"><span class="w">变成可校验的</span> <span class="hl2">仿真 .bin</span></span>
+          </h1>
+          <p class="sub">读入 TeleScan 风格的 PCIe 设备快照，解码设备身份、BAR、能力链表与 MSI / MSI-X / PCIe 能力，推导写掩码，最后打包成 <code>TLSIMBIN v1</code> 仿真固件镜像——每个字节都可校验。</p>
+          <div class="hero-stats">
+            <div class="stat">
+              <span class="stat-label">设备身份</span>
+              <strong class="stat-value" id="stat-device">—</strong>
+            </div>
+            <div class="stat">
+              <span class="stat-label">能力节点</span>
+              <strong class="stat-value" id="stat-caps">0</strong>
+            </div>
+            <div class="stat">
+              <span class="stat-label">可写 DWORD</span>
+              <strong class="stat-value" id="stat-mask">0</strong>
+            </div>
+            <div class="stat">
+              <span class="stat-label">预览镜像（字节）</span>
+              <strong class="stat-value" id="stat-size">0</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="drop-card" id="drop-card">
+          <div class="drop-inner" id="dropzone">
+            <svg class="drop-icon" viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M24 30V12M24 12l-7 7M24 12l7 7"></path>
+              <path d="M8 30v4a4 4 0 0 0 4 4h24a4 4 0 0 0 4-4v-4"></path>
+            </svg>
+            <p class="drop-title">拖拽 .tlscan 文件到这里</p>
+            <p class="drop-hint">点击选择设备 XML 或 TLSCAN1 快照 · 上限 8 MB</p>
+            <input id="file-input" type="file" accept=".tlscan,.xml" hidden>
+          </div>
+          <div class="samples">
+            <span class="samples-label">内置样本</span>
+            <button class="chip-btn" type="button" data-sample="realtek-rtl8125">Realtek RTL8125</button>
+            <button class="chip-btn" type="button" data-sample="intel-i225">Intel I225-V</button>
+            <button class="chip-btn" type="button" data-sample="samsung-980">Samsung 980 NVMe</button>
+          </div>
+          <div class="drop-status" id="drop-status" role="status" aria-live="polite">等待输入…</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================= FLOW ============================= -->
+    <section class="section" id="flow">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <span class="kicker">FLOW · 五步流水线</span>
+            <h2>从 .tlscan 到仿真 .bin</h2>
+          </div>
+          <p class="section-note">每一步都会写进「校验清单」，所有环节走完才会给出可下载的镜像。</p>
+        </div>
+        <ol class="flow-steps" id="flow-steps">
+          <li class="flow-step" data-step="0">
+            <span class="step-no">01</span>
+            <strong>读入 .tlscan</strong>
+            <small>拖拽 / 选择文件或内置样本</small>
+          </li>
+          <li class="flow-step" data-step="1">
+            <span class="step-no">02</span>
+            <strong>校验与切分</strong>
+            <small>识别 XML 或 TLSCAN1 · 检查配置空间</small>
+          </li>
+          <li class="flow-step" data-step="2">
+            <span class="step-no">03</span>
+            <strong>PCIe 解码</strong>
+            <small>设备身份 · BAR · 能力链表 · MSI-X</small>
+          </li>
+          <li class="flow-step" data-step="3">
+            <span class="step-no">04</span>
+            <strong>写掩码</strong>
+            <small>TL-SIM-WM-1 · 64 个 DWORD</small>
+          </li>
+          <li class="flow-step" data-step="4">
+            <span class="step-no">05</span>
+            <strong>打包仿真 .bin</strong>
+            <small>按数据分节 · 整镜像 CRC32 · 字节对齐</small>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ============================= WORKSPACE ============================= -->
+    <section class="section" id="workspace">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <span class="kicker">DECODE · 解码面板</span>
+            <h2>设备画像</h2>
+          </div>
+          <p class="section-note mono" id="ws-file">尚未载入文件</p>
+        </div>
+
+        <div class="id-grid" id="id-grid">
+          <article class="id-card reveal">
+            <span class="id-label">厂商 ID</span>
+            <strong class="id-value mono" id="id-vendor">—</strong>
+            <small class="id-note" id="id-vendor-name">等待解析</small>
+          </article>
+          <article class="id-card reveal">
+            <span class="id-label">设备 ID</span>
+            <strong class="id-value mono" id="id-device">—</strong>
+            <small class="id-note" id="id-device-note">等待解析</small>
+          </article>
+          <article class="id-card reveal">
+            <span class="id-label">设备分类</span>
+            <strong class="id-value id-value-sm" id="id-class">—</strong>
+            <small class="id-note mono" id="id-class-note">等待解析</small>
+          </article>
+          <article class="id-card reveal">
+            <span class="id-label">版本 / 头类型</span>
+            <strong class="id-value mono" id="id-rev">—</strong>
+            <small class="id-note" id="id-rev-note">等待解析</small>
+          </article>
+          <article class="id-card reveal">
+            <span class="id-label">中断引脚 / 线</span>
+            <strong class="id-value mono" id="id-int">—</strong>
+            <small class="id-note" id="id-int-note">等待解析</small>
+          </article>
+          <article class="id-card reveal">
+            <span class="id-label">命令寄存器</span>
+            <strong class="id-value mono" id="id-cmd">—</strong>
+            <div class="cmd-flags" id="cmd-flags"></div>
+          </article>
+        </div>
+
+        <div class="grid-2">
+          <article class="panel reveal">
+            <header class="panel-head">
+              <h3>BAR 地址空间</h3>
+              <span class="pill mono" id="bar-count">0 个</span>
+            </header>
+            <div class="bar-list" id="bar-list"></div>
+          </article>
+          <article class="panel reveal">
+            <header class="panel-head">
+              <h3>能力链表</h3>
+              <span class="pill mono" id="cap-count">0 个节点</span>
+            </header>
+            <ol class="cap-list" id="cap-list"></ol>
+          </article>
+        </div>
+
+        <article class="panel reveal" id="cfg-panel">
+          <header class="panel-head">
+            <h3>配置空间 0x000 – 0x0FF</h3>
+            <div class="panel-tools">
+              <span class="legend" id="cfg-legend"></span>
+              <button class="btn-mini" id="view-toggle" type="button" disabled>切换视图：字节 ⇄ DWORD</button>
+            </div>
+          </header>
+          <div class="cfg-grid" id="cfg-grid"></div>
+        </article>
+
+        <article class="panel reveal" id="mask-panel">
+          <header class="panel-head">
+            <h3>写掩码 · TL-SIM-WM-1</h3>
+            <span class="pill mono" id="mask-count">0 个可写 DWORD</span>
+          </header>
+          <div class="mask-grid" id="mask-grid"></div>
+          <p class="panel-foot">绿色格子 = 该位允许被外部写入（1 = 可写）。完整策略见项目根目录 <code>SPEC.md</code> 第 4 节。</p>
+        </article>
+
+        <article class="panel reveal" id="checks-panel">
+          <header class="panel-head">
+            <h3>校验清单</h3>
+            <span class="pill">全部通过才会放行</span>
+          </header>
+          <ul class="checks" id="check-list"></ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============================= GENERATE ============================= -->
+    <section class="section" id="generate">
+      <div class="wrap">
+        <div class="gen-card reveal">
+          <div class="gen-copy">
+            <span class="kicker">OUTPUT · TLSIMBIN v1</span>
+            <h2>生成仿真 .bin</h2>
+            <p>确认解析结果后，将配置空间、写掩码等数据打包成带整镜像 CRC32 的仿真镜像。<span id="export-note">生成后由浏览器下载。</span></p>
+            <div class="board-row">
+              <label class="board-label" for="board-select">适配开发板</label>
+              <select id="board-select" class="board-select" aria-describedby="board-note">
+                <option value="cap75t">Captain 75T · XC7A75T · PCIe x1</option>
+              </select>
+              <span class="board-note" id="board-note">MVP 先开放 cap75t；板卡信息写入镜像的 BRD0 节</span>
+            </div>
+            <div class="gen-actions">
+              <button id="btn-generate" class="btn-primary" type="button" disabled>生成仿真 .bin</button>
+              <button id="btn-coe" class="btn-ghost" type="button" disabled>导出 .coe</button>
+              <span class="gen-hint" id="gen-hint">先载入一个 .tlscan 文件或内置样本</span>
+            </div>
+            <div class="gen-progress" aria-hidden="true"><div class="gen-progress-bar" id="gen-bar"></div></div>
+            <div class="gen-result" id="gen-result" aria-live="polite"></div>
+          </div>
+          <div class="gen-preview">
+            <h4>节预览 <span class="mono preview-size" id="preview-size"></span></h4>
+            <ol class="sec-list" id="section-list"></ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================= SPEC ============================= -->
+    <section class="section" id="spec">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <span class="kicker">FORMAT · 从零实现的规格</span>
+            <h2>两种格式，一条链路</h2>
+          </div>
+          <p class="section-note">完整字段表与推导规则在项目根的 <code>SPEC.md</code>。</p>
+        </div>
+        <div class="spec-strip">
+          <article class="spec-card reveal">
+            <span class="spec-tag mono">输入</span>
+            <h3>设备 XML / TLSCAN1</h3>
+            <p>自动识别单设备 XML 快照和项目内置的二进制格式。XML 从配置空间读取 256 或 4096 字节的十六进制数据。</p>
+            <span class="spec-mono mono">device / config_space / bytes</span>
+          </article>
+          <article class="spec-card reveal">
+            <span class="spec-tag mono tag-green">输出</span>
+            <h3>TLSIMBIN v1</h3>
+            <p>64 字节镜像头 + 16 字节节表 + 对齐载荷。CFG0 必有；EXTC / MASK / BARS / MSIX / IDNT / BRD0 按位标志出场，节级与整镜像双 CRC32。</p>
+            <span class="spec-mono mono">magic "TLSIMBIN" · flags bit0–bit5</span>
+          </article>
+          <article class="spec-card reveal">
+            <span class="spec-tag mono tag-blue">校验</span>
+            <h3>输入与镜像校验</h3>
+            <p>XML 检查结构、字节格式和长度。二进制快照核对已提供的条目 CRC32。输出镜像包含各节和整镜像的 CRC32。</p>
+            <span class="spec-mono mono">python app.py verify &lt;file.bin&gt;</span>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-inner">
+      <span>TL仿真工坊 · TLSim Workbench <span id="foot-ver"></span></span>
+      <span>Python 标准库后端 · GSAP 前端 · 本地离线运行</span>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"><span class="toast-inner" id="toast-inner"></span></div>
+
+  <noscript><div class="noscript">需要启用 JavaScript 才能使用工作台界面。</div></noscript>
+
+  <script src="js/appearance.js"></script>
+  <!-- 桌面打包时替换为本地动画脚本 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/Flip.min.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

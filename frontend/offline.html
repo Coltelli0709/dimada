@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>离线转换 · TL仿真工坊</title>
+<style>
+  :root {
+    --bg: #0a0e14; --panel: #111821; --panel-2: #0d131b; --line: #1f2b3a; --line-2: #2a3a4f;
+    --text: #dbe4f0; --muted: #8595aa; --faint: #5c6b7e;
+    --accent: #ff5b45; --green: #3fcf8e; --blue: #58a6ff;
+    --mono: "JetBrains Mono", "Cascadia Code", Consolas, "Liberation Mono", monospace;
+    --sans: "Inter", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: var(--sans); font-size: 15px; line-height: 1.6; color: var(--text);
+    background: radial-gradient(1000px 500px at 85% -10%, rgba(255, 91, 69, 0.12), transparent 60%), var(--bg);
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 36px 20px 60px; }
+  .kicker { font-family: var(--mono); font-size: 0.74rem; letter-spacing: 0.14em; color: var(--accent); text-transform: uppercase; }
+  h1 { margin: 10px 0 14px; font-size: clamp(1.7rem, 4vw, 2.6rem); line-height: 1.22; letter-spacing: -0.01em; }
+  .hl { color: var(--accent); }
+  .hl2 { color: var(--green); }
+  .sub { margin: 0 0 26px; color: var(--muted); max-width: 72ch; }
+  code {
+    font-family: var(--mono); font-size: 0.88em; color: #ffd9d2; background: rgba(255, 91, 69, 0.10);
+    border: 1px solid rgba(255, 91, 69, 0.18); border-radius: 5px; padding: 1px 6px;
+  }
+  .card { background: var(--panel); border: 1px solid var(--line-2); border-radius: 16px; padding: 18px; margin-bottom: 18px; }
+  .drop-inner {
+    border: 1.5px dashed var(--line-2); border-radius: 12px; padding: 30px 18px; text-align: center;
+    cursor: pointer; transition: border-color 0.2s, background-color 0.2s; outline-offset: 4px;
+  }
+  .drop-inner:hover, .drop-inner.is-over { border-color: var(--accent); background: rgba(255, 91, 69, 0.10); }
+  .drop-title { margin: 12px 0 4px; font-weight: 700; font-size: 1.05rem; }
+  .drop-hint { margin: 0; color: var(--faint); font-size: 0.82rem; }
+  .status { margin-top: 12px; font-family: var(--mono); font-size: 0.78rem; color: var(--muted); word-break: break-all; min-height: 1.4em; }
+  .status.err { color: #ff9e90; }
+  .board-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .board-label { font-size: 0.8rem; color: var(--muted); letter-spacing: 0.06em; }
+  .board-select {
+    font-family: var(--mono); font-size: 0.84rem; color: var(--text); background: var(--panel-2);
+    border: 1px solid var(--line-2); border-radius: 8px; padding: 6px 10px; cursor: pointer;
+  }
+  .board-select:hover { border-color: var(--accent); }
+  .board-note { font-size: 0.74rem; color: var(--faint); }
+  .res-head { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+  .res-head h2 { margin: 2px 0 0; font-size: 1.2rem; word-break: break-all; }
+  .res-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn-primary {
+    font: inherit; font-weight: 700; font-size: 0.95rem; color: #1c0a06;
+    background: linear-gradient(180deg, #ff7a63, var(--accent)); border: none; border-radius: 10px;
+    padding: 10px 20px; cursor: pointer; box-shadow: 0 8px 22px rgba(255, 91, 69, 0.32);
+  }
+  .btn-primary:hover { transform: translateY(-1px); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+  .btn-ghost {
+    font: inherit; font-size: 0.88rem; color: var(--text); background: transparent;
+    border: 1px solid var(--line-2); border-radius: 10px; padding: 9px 16px; cursor: pointer;
+  }
+  .btn-ghost:hover:not(:disabled) { border-color: var(--blue); background: rgba(88, 166, 255, 0.10); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .cell { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+  .cell span { font-size: 0.7rem; color: var(--faint); letter-spacing: 0.08em; }
+  .cell strong { font-size: 0.98rem; word-break: break-all; }
+  .cell small { color: var(--muted); font-size: 0.76rem; word-break: break-all; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 6px; }
+  h3 { font-size: 0.9rem; margin: 10px 0 8px; }
+  .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 0.82rem; }
+  .list li { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .list li .mono { color: var(--muted); }
+  .sec-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; font-family: var(--mono); font-size: 0.76rem; }
+  .sec-list li { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  .sec-list .tag { color: var(--accent); font-weight: 700; }
+  .sec-list .crc { color: var(--green); white-space: nowrap; }
+  .checks { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 0.78rem; color: var(--muted); }
+  .checks li::before { content: "OK "; font-family: var(--mono); color: var(--green); font-weight: 700; }
+  .foot { color: var(--faint); font-size: 0.78rem; text-align: center; margin-top: 28px; }
+  .mono { font-family: var(--mono); }
+  @media (max-width: 640px) { .cols { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <span class="kicker">OFFLINE CONVERTER · 单文件离线版（不依赖后端）</span>
+    <h1>把 <span class="hl">.tlscan</span> / 设备 XML 转成 <span class="hl2">仿真 .bin</span></h1>
+    <p class="sub">本页不需要 python 服务，也不上传任何数据：解析配置空间快照 → 解码 PCIe 信息 → 生成写掩码 → 在浏览器内存里打包 <code>TLSIMBIN v1</code> 仿真固件镜像并计算全部 CRC32。直接双击本文件打开即可使用。</p>
+  </header>
+
+  <section class="card">
+    <div class="drop-inner" id="dropzone" role="button" tabindex="0" aria-label="选择或拖入 .tlscan 或 .xml 文件">
+      <svg viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="#ff5b45" stroke-width="2" aria-hidden="true">
+        <path d="M24 30V12M24 12l-7 7M24 12l7 7"></path>
+        <path d="M8 30v4a4 4 0 0 0 4 4h24a4 4 0 0 0 4-4v-4"></path>
+      </svg>
+      <p class="drop-title">拖拽 .tlscan / .xml 文件到这里，或点击选择</p>
+      <p class="drop-hint">支持 TeleScan 导出的设备 XML 快照（256 / 4096 字节配置空间）与项目内置 TLSCAN1 二进制</p>
+      <input id="file-input" type="file" accept=".tlscan,.xml" hidden>
+    </div>
+    <div class="status" id="status" role="status" aria-live="polite">等待输入…</div>
+    <div class="board-row">
+      <label class="board-label" for="board-select">适配开发板</label>
+      <select id="board-select" class="board-select">
+        <option value="cap75t">Captain 75T · XC7A75T · PCIe x1</option>
+      </select>
+      <span class="board-note">MVP 先开放 cap75t；板卡信息写入镜像的 BRD0 节</span>
+    </div>
+  </section>
+
+  <section class="card" id="result" hidden>
+    <div class="res-head">
+      <div>
+        <span class="kicker">RESULT</span>
+        <h2 id="res-title">—</h2>
+      </div>
+      <div class="res-actions">
+        <button class="btn-primary" id="btn-bin" type="button">下载仿真 .bin</button>
+        <button class="btn-ghost" id="btn-coe" type="button">下载 .coe</button>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="cell">
+        <span>设备身份</span>
+        <strong class="mono" id="res-sysid">—</strong>
+        <small id="res-vendor">—</small>
+      </div>
+      <div class="cell">
+        <span>设备分类</span>
+        <strong id="res-class">—</strong>
+        <small class="mono" id="res-classnote">—</small>
+      </div>
+      <div class="cell">
+        <span>镜像大小 / CRC32</span>
+        <strong class="mono" id="res-size">—</strong>
+        <small class="mono" id="res-crc">—</small>
+      </div>
+      <div class="cell">
+        <span>输出文件</span>
+        <strong class="mono" id="res-file">—</strong>
+        <small id="res-format">—</small>
+      </div>
+    </div>
+    <div class="cols">
+      <div>
+        <h3>能力链表</h3>
+        <ul class="list" id="res-caps"></ul>
+      </div>
+      <div>
+        <h3>BAR 地址空间</h3>
+        <ul class="list" id="res-bars"></ul>
+      </div>
+    </div>
+    <h3>镜像节（构建后已重新解析自检）</h3>
+    <ol class="sec-list" id="res-sections"></ol>
+    <ul class="checks" id="res-checks"></ul>
+  </section>
+
+  <p class="foot">TL仿真工坊 · 离线转换页 — 输出格式与 <span class="mono">python app.py convert</span> 一致（TLSIMBIN v1，仿真用镜像，不是真实设备固件）</p>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var TOOL_VERSION = "1.1.0";
+
+  /* 开发板档案（与 tlsim/boards.py 一致；MVP 仅 cap75t） */
+  var BOARDS = {
+    cap75t: {
+      key: "cap75t", name: "Captain 75T", code: "CAP75T", num: 0x0075,
+      fpga: "Xilinx Artix-7 XC7A75T", package: "FGG484", pcie: "PCIe x1 Gen2",
+      flashSize: 16 * 1024 * 1024, flashPage: 256, flashSector: 4096, flashOffset: 0
+    }
+  };
+  var DEFAULT_BOARD = "cap75t";
+
+  var state = { name: null, bytes: null, image: null, coe: "", outName: null, board: DEFAULT_BOARD };
+
+  /* ------------------------------------------------------------------ 字节工具 */
+
+  function u16(b, o) { return (b[o] | (b[o + 1] << 8)) >>> 0; }
+  function u32(b, o) {
+    return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
+  }
+  function u64(b, o) { return BigInt(u32(b, o)) | (BigInt(u32(b, o + 4)) << 32n); }
+  function w16(b, o, v) { b[o] = v & 255; b[o + 1] = (v >>> 8) & 255; }
+  function w32(b, o, v) {
+    v = v >>> 0;
+    b[o] = v & 255; b[o + 1] = (v >>> 8) & 255; b[o + 2] = (v >>> 16) & 255; b[o + 3] = (v >>> 24) & 255;
+  }
+  function w64(b, o, v) {
+    v = BigInt(v);
+    for (var i = 0; i < 8; i++) { b[o + i] = Number(v & 255n); v >>= 8n; }
+  }
+  function wAscii(b, o, s) { for (var i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i) & 255; }
+  function hex2(v) { return ("0" + (v & 255).toString(16)).slice(-2); }
+  function hex8(v) { return ("00000000" + (v >>> 0).toString(16)).slice(-8); }
+  function hexn(v, w) { var s = v.toString(16); while (s.length < w) s = "0" + s; return s; }
+  function fail(msg) { throw new Error(msg); }
+
+  /* ------------------------------------------------------------------ CRC-32 (IEEE / zlib) */
+
+  var CRC_TABLE = (function () {
+    var t = new Uint32Array(256), n, k, c;
+    for (n = 0; n < 256; n++) {
+      c = n;
+      for (k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+
+  function crc32(u8) {
+    var c = 0xFFFFFFFF;
+    for (var i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 255] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  /* ------------------------------------------------------------------ 名称表（与 tlsim/pci.py 一致） */
+
+  var CAP_NAMES = {
+    0x01: "电源管理 (PM)", 0x02: "AGP", 0x03: "VPD", 0x04: "插槽标识 (Slot ID)", 0x05: "MSI",
+    0x06: "热插拔 (Hot-Plug)", 0x07: "PCI-X", 0x08: "HyperTransport", 0x09: "厂商自定义 (Vendor-Specific)",
+    0x0a: "调试端口 (Debug Port)", 0x0b: "CompactPCI (CCRC)", 0x0c: "SHPC 热插拔控制器",
+    0x0d: "PCI 桥子系统厂商 ID (SSVID)", 0x0e: "AGP 8x", 0x0f: "安全设备 (Secure Device)",
+    0x10: "PCI Express (PCIe)", 0x11: "MSI-X", 0x12: "SATA AHCI", 0x13: "PCIe 高级特性 (AF)",
+    0x14: "增强型分配 (EA)", 0x15: "FPB", 0x1d: "下游端口遏制 (DPC)", 0x1e: "L1 PM 子状态", 0x1f: "精确时间测量 (PTM)"
+  };
+
+  var VENDOR_NAMES = {
+    0x8086: "Intel", 0x10ec: "Realtek", 0x144d: "Samsung", 0x1b21: "ASMedia", 0x1b36: "Red Hat / QEMU",
+    0x1af4: "Virtio", 0x10de: "NVIDIA", 0x1002: "AMD / ATI", 0x1022: "AMD", 0x15b7: "SanDisk",
+    0x1987: "Phison", 0x1cc1: "ADATA", 0x126f: "Silicon Motion", 0x1e0f: "Kioxia", 0x1179: "Toshiba",
+    0x14e4: "Broadcom", 0x1969: "Qualcomm Atheros", 0x1d0f: "Amazon", 0x1414: "Microsoft",
+    0x1d6a: "Aquantia", 0x1bb1: "Seagate", 0x1c5c: "SK hynix", 0x2646: "Kingston", 0x8087: "Intel (无线)", 0x1b4b: "Marvell"
+  };
+
+  var CLASS_NAMES = {
+    0: "未分类", 1: "大容量存储控制器", 2: "网络控制器", 3: "显示控制器", 4: "多媒体设备", 5: "内存控制器",
+    6: "桥接设备", 7: "通信控制器", 8: "系统外设", 9: "输入设备", 10: "扩展坞", 11: "处理器", 12: "串行总线控制器",
+    13: "无线控制器", 14: "智能 IO 控制器", 15: "卫星通信控制器", 16: "加密控制器", 17: "信号处理控制器",
+    18: "加速器", 19: "非易失性存储器", 64: "协处理器", 255: "未指定"
+  };
+
+  var CLASS_SUBNAMES = {
+    "1:0": "SCSI 存储控制器", "1:1": "IDE 控制器", "1:5": "ATA 控制器", "1:6": "SATA AHCI 控制器",
+    "1:8": "NVMe (NVM Express)", "2:0": "以太网控制器", "2:128": "其他网络控制器",
+    "3:0": "VGA 兼容控制器", "3:128": "其他显示控制器", "4:1": "音频设备", "4:3": "音频设备",
+    "6:4": "PCIe 桥", "12:0": "USB UHCI 控制器", "12:3": "USB xHCI 控制器", "12:128": "其他串行总线控制器",
+    "13:17": "蓝牙控制器"
+  };
+
+  var SPEED_TABLE = { 1: 2.5, 2: 5.0, 3: 8.0, 4: 16.0, 5: 32.0, 6: 64.0 };
+
+  /* ------------------------------------------------------------------ 输入解析：XML 快照 / TLSCAN1 */
+
+  function parseInput(bytes, name) {
+    if (!bytes || !bytes.length) fail("文件为空");
+    var isXml = (bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF);
+    if (!isXml) {
+      for (var i = 0; i < bytes.length && i < 64; i++) {
+        var c = bytes[i];
+        if (c === 0x20 || c === 0x09 || c === 0x0A || c === 0x0D) continue;
+        isXml = (c === 0x3C);
+        break;
+      }
+    }
+    return isXml ? parseXml(bytes, name) : parseTlscan(bytes, name);
+  }
+
+  function parseXml(bytes, name) {
+    var text;
+    try { text = new TextDecoder("utf-8").decode(bytes); }
+    catch (e) { fail("设备快照 XML 需要使用 UTF-8 编码"); }
+    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+    if (/<!DOCTYPE/i.test(text) || /<!ENTITY/i.test(text)) fail("设备快照不支持 XML 文档类型或实体声明");
+    var doc;
+    try { doc = new DOMParser().parseFromString(text, "application/xml"); }
+    catch (e) { fail("XML 结构错误，请检查 XML 内容"); }
+    if (!doc || !doc.documentElement) fail("XML 结构错误，请检查 XML 内容");
+    if (doc.documentElement.nodeName === "parsererror" || doc.getElementsByTagName("parsererror").length) {
+      fail("XML 结构错误，请检查 XML 内容");
+    }
+    var root = doc.documentElement;
+    var devices = [];
+    if (root.nodeName === "device") devices = [root];
+    else if (root.nodeName === "devices") {
+      for (var i = 0; i < root.children.length; i++) {
+        if (root.children[i].nodeName === "device") devices.push(root.children[i]);
+      }
+    }
+    if (!devices.length) fail("XML 中未找到设备，请选择包含 <device> 的配置空间快照");
+    if (devices.length > 1) fail("XML 中有 " + devices.length + " 个设备，请单独导出一个设备后再导入");
+
+    var devNode = devices[0], csNodes = [];
+    for (var a = 0; a < devNode.children.length; a++) {
+      if (devNode.children[a].nodeName === "config_space") csNodes.push(devNode.children[a]);
+    }
+    var bytesNodes = [];
+    if (csNodes.length === 1) {
+      for (var b = 0; b < csNodes[0].children.length; b++) {
+        if (csNodes[0].children[b].nodeName === "bytes") bytesNodes.push(csNodes[0].children[b]);
+      }
+    }
+    if (bytesNodes.length !== 1) fail("设备 XML 需要一段非空的 config_space/bytes 十六进制数据");
+
+    var hexText = (bytesNodes[0].textContent || "").replace(/\s+/g, "");
+    if (!hexText.length) fail("设备 XML 需要一段非空的 config_space/bytes 十六进制数据");
+    if (hexText.length % 2 !== 0 || /[^0-9a-fA-F]/.test(hexText)) {
+      fail("config_space/bytes 数据无效，每个字节应为两位十六进制数");
+    }
+    var payload = new Uint8Array(hexText.length / 2);
+    for (var k = 0; k < payload.length; k++) payload[k] = parseInt(hexText.substr(k * 2, 2), 16);
+    if (payload.length !== 256 && payload.length !== 4096) {
+      fail("XML 配置空间为 " + payload.length + " 字节，请导出完整的 256 或 4096 字节");
+    }
+
+    var label = "PCIe XML";
+    try {
+      var bus = parseInt(devNode.getAttribute("bus"), 16);
+      var devn = parseInt(devNode.getAttribute("device"), 16);
+      var func = parseInt(devNode.getAttribute("function"), 16);
+      if (bus >= 0 && bus <= 255 && devn >= 0 && devn <= 31 && func >= 0 && func <= 7) {
+        label = "PCIe XML " + hexn(bus, 2) + ":" + hexn(devn, 2) + "." + func;
+      }
+    } catch (e2) { /* 属性可缺省 */ }
+
+    var hasExt = payload.length > 256;
+    return {
+      format: "XML",
+      label: label,
+      capturedAt: 0,
+      flags: hasExt ? 1 : 0,
+      cfg: payload.slice(0, 256),
+      ext: hasExt ? payload.slice(256) : null,
+      barProbes: {},
+      msixTable: null,
+      msixPba: false,
+      sourceName: name,
+      sourceSize: bytes.length,
+      sourceCrc: crc32(bytes),
+      entries: [{ i: 0, space: 0, spaceName: "配置空间", aux: 0, offset: 0, dwords: payload.length / 4, bytes: payload.length, crc32: null, crcOk: null }]
+    };
+  }
+
+  function parseTlscan(bytes, name) {
+    if (bytes.length < 64) fail("文件过短：" + bytes.length + " 字节，TLScan 文件头需要 64 字节");
+    var magic = "";
+    for (var i = 0; i < 8; i++) magic += String.fromCharCode(bytes[i]);
+    if (magic.slice(0, 7) !== "TLSCAN1" || bytes[7] !== 0) {
+      fail("无法识别文件格式，请选择设备快照 XML 或 TLSCAN1 二进制文件");
+    }
+    var version = u16(bytes, 8), headerSize = u16(bytes, 10), entrySize = u16(bytes, 12), entryCount = u16(bytes, 14);
+    var flags = u32(bytes, 16), capturedAt = Number(u64(bytes, 20));
+    if ((version >>> 8) !== 1) fail("不支持的 TLScan 版本 0x" + version.toString(16) + "（仅支持 1.x）");
+    if (headerSize < 64) fail("header_size 非法：" + headerSize);
+    if (entrySize < 20) fail("entry_size 非法：" + entrySize);
+    if (entryCount < 1 || entryCount > 4096) fail("entry_count 非法：" + entryCount);
+    if (headerSize + entrySize * entryCount > bytes.length) fail("条目表越过文件末尾：文件被截断");
+
+    var labelRaw = bytes.subarray(32, 64), z = labelRaw.indexOf(0);
+    if (z >= 0) labelRaw = labelRaw.subarray(0, z);
+    var label = new TextDecoder("utf-8").decode(labelRaw).trim();
+
+    var entries = [];
+    for (var n = 0; n < entryCount; n++) {
+      var base = headerSize + n * entrySize;
+      var space = bytes[base + 1], aux = bytes[base + 2];
+      var offset = u32(bytes, base + 4), dwords = u32(bytes, base + 8);
+      var dataOff = u32(bytes, base + 12), crc = u32(bytes, base + 16);
+      if (space > 5) fail("条目 #" + n + " 的 space 类型非法：" + space);
+      if (dwords === 0) fail("条目 #" + n + " 的 dword_count 为 0");
+      if (dataOff + dwords * 4 > bytes.length) fail("条目 #" + n + " 载荷越界：data_offset=0x" + dataOff.toString(16));
+      var payload = bytes.subarray(dataOff, dataOff + dwords * 4);
+      var calc = crc32(payload);
+      if (crc !== 0 && crc !== calc) {
+        fail("条目 #" + n + " CRC32 校验失败：文件内 0x" + hex8(crc) + "，实际 0x" + hex8(calc));
+      }
+      entries.push({ i: n, space: space, aux: aux, offset: offset, dwords: dwords, payload: payload, crc: crc });
+    }
+
+    var cfg = new Uint8Array(256), cfgSeen = new Array(64).fill(false);
+    var extNeeded = (flags & 1) === 1;
+    var ext = new Uint8Array(3840), extSeen = new Array(960).fill(false);
+    var barProbes = {}, msixTable = null, msixPba = false;
+
+    for (var e = 0; e < entries.length; e++) {
+      var en = entries[e];
+      if (en.space === 0) {
+        for (var k = 0; k < en.dwords; k++) {
+          var off = en.offset + k * 4;
+          if (off >= 0x1000) fail("条目 #" + e + " 的配置空间偏移越界：0x" + off.toString(16));
+          var word = en.payload.subarray(k * 4, k * 4 + 4);
+          if (off < 0x100) { cfg.set(word, off); cfgSeen[off >> 2] = true; }
+          else { extNeeded = true; ext.set(word, off - 0x100); extSeen[(off - 0x100) >> 2] = true; }
+        }
+      } else if (en.space === 2) {
+        if (en.aux > 5) fail("条目 #" + e + " 的 BAR 探测 aux 非法：" + en.aux);
+        var pr = [];
+        for (var d = 0; d < en.dwords; d++) pr.push(u32(en.payload, d * 4));
+        barProbes[en.aux] = pr;
+      } else if (en.space === 3) {
+        if (en.aux === 0) msixTable = en.payload.slice();
+        else if (en.aux === 1) msixPba = true;
+        else fail("条目 #" + e + " 的 MSI-X aux 非法：" + en.aux);
+      }
+    }
+    if (cfgSeen.indexOf(false) >= 0) fail("缺少完整的 0x00–0xFF 常规配置空间（需要 offset=0 起 64 个 DWORD）");
+
+    var spaceNames = ["配置空间", "BAR 镜像", "BAR 容量探测", "MSI-X 表", "扩展 ROM", "厂商自定义"];
+    return {
+      format: "TLSCAN1",
+      label: label,
+      capturedAt: capturedAt,
+      flags: flags,
+      cfg: cfg,
+      ext: extNeeded ? ext : null,
+      barProbes: barProbes,
+      msixTable: msixTable,
+      msixPba: msixPba,
+      sourceName: name,
+      sourceSize: bytes.length,
+      sourceCrc: crc32(bytes),
+      entries: entries.map(function (x) {
+        return { i: x.i, space: x.space, spaceName: spaceNames[x.space], aux: x.aux, offset: x.offset, dwords: x.dwords, bytes: x.dwords * 4, crc32: x.crc, crcOk: x.crc === 0 || x.crc === crc32(x.payload) };
+      })
+    };
+  }
+
+  /* ------------------------------------------------------------------ PCIe 解码（与 tlsim/pci.py 一致） */
+
+  function decodeConfig(cfg) {
+    var dev = {
+      vendorId: u16(cfg, 0), deviceId: u16(cfg, 2), command: u16(cfg, 4), status: u16(cfg, 6),
+      revisionId: cfg[8], progIf: cfg[9], subclass: cfg[10], classCode: cfg[11],
+      headerType: cfg[14] & 0x7F, subsysVendor: u16(cfg, 0x2C), subsysDevice: u16(cfg, 0x2E),
+      capPtr: cfg[0x34], intrLine: cfg[0x3C], intrPin: cfg[0x3D], capabilities: []
+    };
+    var seen = {}, ptr = dev.capPtr & 0xFC, list = dev.capabilities;
+    while (ptr && !seen[ptr] && list.length < 48) {
+      if (ptr < 0x40 || ptr + 2 > 256) break;
+      seen[ptr] = true;
+      var cid = cfg[ptr], nxt = cfg[ptr + 1];
+      var c = { id: cid, name: CAP_NAMES[cid] || ("未知能力 (0x" + hex2(cid) + ")"), offset: ptr, next: nxt & 0xFC };
+      if (cid === 0x01) {
+        c.details = { pmc: u16(cfg, ptr + 2), pmcsr: u16(cfg, ptr + 4) };
+      } else if (cid === 0x05) {
+        var ctrl = u16(cfg, ptr + 2), is64 = !!(ctrl & 0x80);
+        var addr = u32(cfg, ptr + 4);
+        if (is64) addr = addr + u32(cfg, ptr + 8) * 4294967296;
+        c.details = {
+          msgCtrl: ctrl, enable: !!(ctrl & 1), multiMsgCap: (ctrl >> 1) & 7, is64: is64,
+          perVectorMasking: !!(ctrl & 0x100), addr: addr, data: u16(cfg, ptr + (is64 ? 12 : 8))
+        };
+      } else if (cid === 0x11) {
+        var mx = u16(cfg, ptr + 2), tb = u32(cfg, ptr + 4), pb = u32(cfg, ptr + 8);
+        c.details = {
+          msgCtrl: mx, tableSize: (mx & 0x7FF) + 1, enable: !!(mx & 0x8000), maskAll: !!(mx & 0x4000),
+          tableBir: tb & 7, tableOffset: (tb & 0xFFFFFFF8) >>> 0, pbaBir: pb & 7, pbaOffset: (pb & 0xFFFFFFF8) >>> 0
+        };
+      } else if (cid === 0x10) {
+        var cr = u16(cfg, ptr + 2), dcap = u32(cfg, ptr + 4), dctl = u16(cfg, ptr + 8), dst = u16(cfg, ptr + 0x0A);
+        var lcap = u32(cfg, ptr + 0x0C), lctl = u16(cfg, ptr + 0x10), lst = u16(cfg, ptr + 0x12);
+        c.details = {
+          version: cr & 0x0F, deviceType: (cr >> 4) & 0xF, devcap: dcap, devctl: dctl, devstatus: dst,
+          linkcap: lcap, linkctl: lctl, linkstatus: lst,
+          maxPayload: 128 << (dcap & 7), mpsSelected: 128 << ((dctl >> 5) & 7),
+          linkSpeedGt: SPEED_TABLE[lcap & 0xF] || 0, maxLinkWidth: (lcap >> 4) & 0x3F,
+          curLinkSpeedGt: SPEED_TABLE[lst & 0xF] || 0, curLinkWidth: (lst >> 4) & 0x3F
+        };
+      } else {
+        c.details = { firstDword: "0x" + hex8(u32(cfg, ptr)) };
+      }
+      list.push(c);
+      ptr = nxt & 0xFC;
+    }
+    return dev;
+  }
+
+  function probeSize(pr, isIo) {
+    if (!pr || !pr.length) return 0;
+    var mask = (pr[0] & (isIo ? 0xFFFFFFFC : 0xFFFFFFF0)) >>> 0;
+    if (mask === 0) return 0;
+    return (0x100000000 - mask) >>> 0;
+  }
+
+  function decodeBars(cfg, probes) {
+    var bars = [], i = 0;
+    while (i < 6) {
+      var raw = u32(cfg, 0x10 + i * 4);
+      if (raw === 0) { i++; continue; }
+      if (raw & 1) {  /* IO */
+        bars.push({
+          index: i, kind: 1, kindName: "IO", prefetchable: false,
+          base: BigInt((raw & 0xFFFFFFFC) >>> 0), size: BigInt(probeSize(probes[i], true))
+        });
+        i++;
+        continue;
+      }
+      var bt = (raw >>> 1) & 3;
+      if (bt === 0) {  /* MEM32 */
+        bars.push({
+          index: i, kind: 2, kindName: "MEM32", prefetchable: !!(raw & 8),
+          base: BigInt((raw & 0xFFFFFFF0) >>> 0), size: BigInt(probeSize(probes[i], false))
+        });
+        i++;
+      } else if (bt === 2) {  /* MEM64 */
+        var hi = (i + 1 < 6) ? u32(cfg, 0x10 + (i + 1) * 4) : 0;
+        var pr = probes[i] || [];
+        var size = 0n;
+        if (pr.length >= 2) {
+          var m64 = BigInt((pr[0] & 0xFFFFFFF0) >>> 0) | (BigInt(pr[1] >>> 0) << 32n);
+          if (m64 !== 0n) size = (0x10000000000000000n - m64) & 0xFFFFFFFFFFFFFFFFn;
+        } else if (pr.length === 1) {
+          size = BigInt(probeSize(pr, false));
+        }
+        bars.push({
+          index: i, kind: 3, kindName: "MEM64", prefetchable: !!(raw & 8),
+          base: BigInt((raw & 0xFFFFFFF0) >>> 0) | (BigInt(hi) << 32n), size: size
+        });
+        i += 2;
+      } else {
+        i++;
+      }
+    }
+    return bars;
+  }
+
+  function orDword(wm, byteOff, mask) {
+    var idx = Math.floor(byteOff / 4);
+    if (idx < 0 || idx >= 64) return;
+    var shift = (byteOff % 4) * 8;
+    wm[idx] = (wm[idx] | Number((BigInt(mask >>> 0) << BigInt(shift)) & 0xFFFFFFFFn)) >>> 0;
+  }
+
+  function computeWritemask(cfg, caps, bars) {
+    var wm = new Uint32Array(64), i;
+    if ((cfg[0x0E] & 0x7F) === 0) {
+      wm[1] = 0xF8080547;
+      wm[3] = 0x0000FFFF;
+      wm[15] = 0x000000FF;
+      for (i = 0; i < bars.length; i++) {
+        var b = bars[i], idx = 4 + b.index;
+        if (b.size <= 0n || idx >= 64) continue;
+        var m64 = (~(b.size - 1n)) & 0xFFFFFFFFFFFFFFFFn;
+        if (b.kind === 1) wm[idx] = Number(m64 & 0xFFFFFFFCn) >>> 0;
+        else if (b.kind === 2) wm[idx] = Number(m64 & 0xFFFFFFF0n) >>> 0;
+        else if (b.kind === 3) {
+          wm[idx] = Number(m64 & 0xFFFFFFF0n & 0xFFFFFFFFn) >>> 0;
+          if (idx + 1 < 64) wm[idx + 1] = Number((m64 >> 32n) & 0xFFFFFFFFn) >>> 0;
+        }
+      }
+    }
+    for (i = 0; i < caps.length; i++) {
+      var c = caps[i], cid = c.id, off = c.offset;
+      if (cid === 0x01) {
+        orDword(wm, off + 4, 0x00000003);
+      } else if (cid === 0x05) {
+        var ctrl = u16(cfg, off + 2), is64 = !!(ctrl & 0x80), pvm = !!(ctrl & 0x100);
+        orDword(wm, off + 4, 0xFFFFFFFC);
+        if (is64) {
+          orDword(wm, off + 8, 0xFFFFFFFF);
+          orDword(wm, off + 12, 0x0000FFFF);
+          if (pvm) orDword(wm, off + 16, 0xFFFFFFFF);
+        } else {
+          orDword(wm, off + 8, 0x0000FFFF);
+          if (pvm) orDword(wm, off + 12, 0xFFFFFFFF);
+        }
+      } else if (cid === 0x11) {
+        orDword(wm, off, 0xC0000000);
+      } else if (cid === 0x10) {
+        orDword(wm, off + 0x08, 0x0000FFFF);
+        orDword(wm, off + 0x0A, 0x001F);
+        orDword(wm, off + 0x10, 0x0000FFFF);
+        var ver = cfg[off + 2] & 0x0F;
+        if (ver >= 2) {
+          orDword(wm, off + 0x28, 0x0000FFFF);
+          orDword(wm, off + 0x2A, 0xFFFF);
+          orDword(wm, off + 0x30, 0x0000FFFF);
+        }
+      }
+    }
+    return wm;
+  }
+
+  /* ------------------------------------------------------------------ TLSIMBIN v1 打包 */
+
+  function buildSimbin(m, dev, bars, mask, identJson, board) {
+    var parts = [], flags = 0, i;
+
+    parts.push({ tag: "CFG0", data: m.cfg });
+    if (m.ext) { flags |= 1; parts.push({ tag: "EXTC", data: m.ext }); }
+
+    var mk = new Uint8Array(256);
+    for (i = 0; i < 64; i++) w32(mk, i * 4, mask[i]);
+    flags |= 2;
+    parts.push({ tag: "MASK", data: mk });
+
+    if (bars.length) {
+      flags |= 4;
+      var bb = new Uint8Array(bars.length * 24);
+      for (i = 0; i < bars.length; i++) {
+        var b = bars[i], o = i * 24;
+        bb[o] = b.index & 255; bb[o + 1] = b.kind & 255; bb[o + 2] = b.prefetchable ? 1 : 0; bb[o + 3] = 0;
+        w64(bb, o + 4, b.base);
+        w64(bb, o + 12, b.size);
+        w32(bb, o + 20, 0);
+      }
+      parts.push({ tag: "BARS", data: bb });
+    }
+
+    if (m.msixTable) {
+      flags |= 8;
+      var cnt = m.msixTable.length / 16;
+      var mx = new Uint8Array(8 + m.msixTable.length);
+      w16(mx, 0, cnt);
+      w16(mx, 2, m.msixPba ? 1 : 0);
+      w32(mx, 4, 0);
+      mx.set(m.msixTable, 8);
+      parts.push({ tag: "MSIX", data: mx });
+    }
+
+    if (identJson) {
+      flags |= 16;
+      var idb = new TextEncoder().encode(identJson);
+      var idn = new Uint8Array(4 + idb.length);
+      w32(idn, 0, idb.length);
+      idn.set(idb, 4);
+      parts.push({ tag: "IDNT", data: idn });
+    }
+
+    if (board) {
+      flags |= 32;
+      var brd = new Uint8Array(32);
+      wAscii(brd, 0, board.code);
+      w16(brd, 8, board.num);
+      w16(brd, 10, 0);
+      w32(brd, 12, board.flashSize);
+      w32(brd, 16, board.flashPage);
+      w32(brd, 20, board.flashSector);
+      w32(brd, 24, board.flashOffset);
+      w32(brd, 28, 0);
+      parts.push({ tag: "BRD0", data: brd });
+    }
+
+    var n = parts.length, cursor = 64 + n * 16;
+    var table = new Uint8Array(n * 16), offs = [];
+    for (i = 0; i < n; i++) {
+      cursor = (cursor + 3) & ~3;
+      var data = parts[i].data;
+      wAscii(table, i * 16, parts[i].tag);
+      w32(table, i * 16 + 4, cursor);
+      w32(table, i * 16 + 8, data.length);
+      w32(table, i * 16 + 12, crc32(data));
+      offs.push(cursor);
+      cursor += data.length;
+    }
+
+    var img = new Uint8Array(cursor);
+    wAscii(img, 0, "TLSIMBIN");
+    w16(img, 8, 1);
+    w16(img, 10, 64);
+    w32(img, 12, flags);
+    w32(img, 16, n);
+    w32(img, 20, cursor);
+    w32(img, 24, 0);
+    w32(img, 28, 64);
+    w64(img, 32, BigInt(m.capturedAt));
+    w16(img, 40, dev.vendorId);
+    w16(img, 42, dev.deviceId);
+    w16(img, 44, dev.subsysVendor);
+    w16(img, 46, dev.subsysDevice);
+    img[48] = dev.revisionId & 255;
+    img[49] = dev.progIf & 255;
+    img[50] = dev.subclass & 255;
+    img[51] = dev.classCode & 255;
+    img.set(table, 64);
+    for (i = 0; i < n; i++) img.set(parts[i].data, offs[i]);
+
+    w32(img, 24, crc32(img.subarray(28)));
+    return img;
+  }
+
+  function verifyImage(image) {
+    var magic = "", i;
+    for (i = 0; i < 8; i++) magic += String.fromCharCode(image[i]);
+    if (magic !== "TLSIMBIN") fail("自检失败：镜像魔数不匹配");
+    var imageSize = u32(image, 20), storedCrc = u32(image, 24), n = u32(image, 16);
+    if (imageSize !== image.length) fail("自检失败：image_size 与文件长度不一致");
+    if (crc32(image.subarray(28)) !== storedCrc) fail("自检失败：整镜像 CRC32 不一致");
+    var checks = ["整镜像 CRC32 0x" + hex8(storedCrc) + " 复核通过（" + imageSize + " 字节）"];
+    var sections = [];
+    for (var s = 0; s < n; s++) {
+      var o = 64 + s * 16, tag = "";
+      for (var k = 0; k < 4; k++) tag += String.fromCharCode(image[o + k]);
+      var off = u32(image, o + 4), len = u32(image, o + 8), crc = u32(image, o + 12);
+      if (off + len > image.length) fail("自检失败：节 " + tag + " 越过文件末尾");
+      if (crc32(image.subarray(off, off + len)) !== crc) fail("自检失败：节 " + tag + " CRC32 不一致");
+      sections.push({ tag: tag, offset: off, size: len, crc: crc });
+    }
+    checks.push(n + " 个节的 CRC32 复核通过");
+    return { checks: checks, sections: sections, imageSize: imageSize, crc: storedCrc };
+  }
+
+  function buildCoe(cfg) {
+    var lines = ["memory_initialization_radix=16;", "memory_initialization_vector="];
+    for (var i = 0; i < 64; i++) lines.push(hex8(u32(cfg, i * 4)) + (i === 63 ? ";" : ","));
+    return lines.join("\n") + "\n";
+  }
+
+  /* ------------------------------------------------------------------ 主流程 */
+
+  function processBytes(bytes, name) {
+    var boardSel = document.getElementById("board-select");
+    var boardKey = (boardSel && boardSel.value) || DEFAULT_BOARD;
+    var board = BOARDS[boardKey] || BOARDS[DEFAULT_BOARD];
+    var m = parseInput(bytes, name);
+    var dev = decodeConfig(m.cfg);
+    var bars = decodeBars(m.cfg, m.barProbes);
+    var mask = computeWritemask(m.cfg, dev.capabilities, bars);
+
+    var stem = name.replace(/\\/g, "/").split("/").pop().replace(/\.(tlscan|xml)$/i, "") || "output";
+    var ident = JSON.stringify({
+      label: m.label,
+      source: name,
+      source_crc32: "0x" + hex8(m.sourceCrc),
+      captured_at: m.capturedAt,
+      generator: "tlsim " + TOOL_VERSION,
+      spec: "TLSIMBIN v1"
+    });
+
+    var image = buildSimbin(m, dev, bars, mask, ident, board);
+    var rep = verifyImage(image);
+
+    state.name = name;
+    state.bytes = bytes;
+    state.board = board.key;
+    state.image = image;
+    state.outName = stem + "_sim.bin";
+    state.coe = buildCoe(m.cfg);
+
+    showResult(m, dev, bars, rep, board);
+    setStatus("解析成功：" + name + " · " + m.format + " · " + m.sourceSize + " 字节 → " +
+      hexn(dev.vendorId, 4) + ":" + hexn(dev.deviceId, 4) + " · " + classText(dev) +
+      " → 板卡 " + board.name + " · 镜像 " + rep.imageSize + " 字节，CRC32 0x" + hex8(rep.crc) +
+      "。点击「下载仿真 .bin」。", false);
+  }
+
+  /* ------------------------------------------------------------------ 界面 */
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = String(text);
+    return n;
+  }
+
+  function $(id) { return document.getElementById(id); }
+
+  function classText(dev) {
+    var cn = CLASS_NAMES[dev.classCode] || ("未知类别 (0x" + hex2(dev.classCode) + ")");
+    var sn = CLASS_SUBNAMES[dev.classCode + ":" + dev.subclass];
+    return sn ? cn + " / " + sn : cn;
+  }
+
+  function sizeText(size) {
+    if (size === 0n) return "未探测";
+    var n = Number(size);
+    var units = [["GB", 1073741824], ["MB", 1048576], ["KB", 1024]];
+    for (var i = 0; i < units.length; i++) {
+      if (n >= units[i][1] && n % units[i][1] === 0) return (n / units[i][1]) + " " + units[i][0];
+    }
+    if (n >= 1048576) return (n / 1048576).toFixed(1) + " MB";
+    if (n >= 1024) return (n / 1024).toFixed(1) + " KB";
+    return n + " B";
+  }
+
+  function setStatus(msg, isErr) {
+    var n = $("status");
+    n.textContent = msg;
+    n.className = "status" + (isErr ? " err" : "");
+  }
+
+  function showResult(m, dev, bars, rep, board) {
+    $("result").hidden = false;
+    $("res-title").textContent = state.name + " → " + state.outName;
+    $("res-sysid").textContent = hexn(dev.vendorId, 4) + ":" + hexn(dev.deviceId, 4);
+    $("res-vendor").textContent = VENDOR_NAMES[dev.vendorId] || "未知厂商";
+    $("res-class").textContent = classText(dev);
+    $("res-classnote").textContent = "类 0x" + hex2(dev.classCode) + " · 子类 0x" + hex2(dev.subclass) +
+      " · 接口 0x" + hex2(dev.progIf) + " · 版本 0x" + hex2(dev.revisionId);
+    $("res-size").textContent = rep.imageSize + " 字节";
+    $("res-crc").textContent = "CRC32 0x" + hex8(rep.crc) + " · " + rep.sections.length + " 个节";
+    $("res-file").textContent = state.outName;
+    $("res-format").textContent = (m.format === "XML" ? "输入：设备 XML 快照" : "输入：TLSCAN1 二进制") +
+      " · " + m.sourceSize + " 字节" + (board ? " · 板卡 " + board.name + " (" + board.code + ")" : "");
+
+    var caps = $("res-caps");
+    caps.textContent = "";
+    if (!dev.capabilities.length) caps.appendChild(el("li", "", "（未发现能力链表）"));
+    dev.capabilities.forEach(function (c) {
+      var n = el("li");
+      n.appendChild(el("span", "", c.name));
+      n.appendChild(el("span", "mono", "0x" + hex2(c.id) + " @0x" + hex2(c.offset)));
+      caps.appendChild(n);
+    });
+
+    var bl = $("res-bars");
+    bl.textContent = "";
+    if (!bars.length) bl.appendChild(el("li", "", "（无已使用 BAR）"));
+    bars.forEach(function (b) {
+      var n = el("li");
+      n.appendChild(el("span", "", "BAR" + b.index + " " + b.kindName + (b.prefetchable ? " · 可预取" : "")));
+      n.appendChild(el("span", "mono", "0x" + b.base.toString(16) + " · " + sizeText(b.size)));
+      bl.appendChild(n);
+    });
+
+    var sl = $("res-sections");
+    sl.textContent = "";
+    rep.sections.forEach(function (s) {
+      var n = el("li");
+      n.appendChild(el("span", "tag", s.tag));
+      n.appendChild(el("span", "", s.size + " 字节 · offset 0x" + s.offset.toString(16)));
+      n.appendChild(el("span", "crc", "0x" + hex8(s.crc)));
+      sl.appendChild(n);
+    });
+
+    var ck = $("res-checks");
+    ck.textContent = "";
+    rep.checks.forEach(function (t) { ck.appendChild(el("li", "", t)); });
+  }
+
+  function onError(err) {
+    state.image = null;
+    $("result").hidden = true;
+    setStatus("解析失败：" + (err && err.message ? err.message : err), true);
+  }
+
+  function download(u8, filename, mime) {
+    var blob = new Blob([u8], { type: mime || "application/octet-stream" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 1500);
+  }
+
+  function readFile(file) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try { processBytes(new Uint8Array(reader.result), file.name); }
+      catch (err) { onError(err); }
+    };
+    reader.onerror = function () { onError(new Error("读取文件失败")); };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function bind() {
+    var zone = $("dropzone"), input = $("file-input");
+    zone.addEventListener("click", function () { input.click(); });
+    zone.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); }
+    });
+    input.addEventListener("change", function () {
+      if (input.files && input.files[0]) readFile(input.files[0]);
+      input.value = "";
+    });
+    ["dragenter", "dragover"].forEach(function (ev) {
+      zone.addEventListener(ev, function (e) { e.preventDefault(); e.stopPropagation(); zone.classList.add("is-over"); });
+    });
+    ["dragleave", "drop"].forEach(function (ev) {
+      zone.addEventListener(ev, function (e) { e.preventDefault(); e.stopPropagation(); zone.classList.remove("is-over"); });
+    });
+    zone.addEventListener("drop", function (e) {
+      var f = e.dataTransfer && e.dataTransfer.files;
+      if (f && f.length) readFile(f[0]);
+    });
+    ["dragover", "drop"].forEach(function (ev) {
+      window.addEventListener(ev, function (e) { e.preventDefault(); });
+    });
+    var boardSel = $("board-select");
+    if (boardSel) {
+      boardSel.addEventListener("change", function () {
+        if (state.bytes && state.name) {
+          try { processBytes(state.bytes, state.name); }
+          catch (err) { onError(err); }
+        }
+      });
+    }
+    $("btn-bin").addEventListener("click", function () {
+      if (state.image) download(state.image, state.outName, "application/octet-stream");
+    });
+    $("btn-coe").addEventListener("click", function () {
+      if (state.coe) download(new TextEncoder().encode(state.coe), state.name.replace(/\.(tlscan|xml)$/i, "") + ".coe", "text/plain; charset=utf-8");
+    });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);
+  else bind();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# Desktop build files, test bundles and smoke reports
+/.build/
+
+# Packaged executables and versioned releases
+/dist/
+/version/
